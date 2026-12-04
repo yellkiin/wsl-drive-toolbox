@@ -38,8 +38,9 @@ class ToolboxApp:
         self.user = tk.StringVar(value=self.preferences.get('user', ''))
         self.family = tk.StringVar(value=self.preferences.get('family', '自动选择'))
         self.codex = tk.BooleanVar(value=self.preferences.get('codex', False))
+        self.windows = tk.BooleanVar(value=self.preferences.get('windows', True))
         self.proxy_status = tk.StringVar(value='准备连接你的 WSL')
-        self.proxy_detail = tk.StringVar(value='先打开代理软件，再点击「一键连接 WSL」。')
+        self.proxy_detail = tk.StringVar(value='先打开代理软件，再点击「一键连接」。')
         self.disk_status = tk.StringVar(value='选择需要弹出的移动硬盘')
         self.disk_detail = tk.StringVar(value='正常关闭占用，交给 Windows 完成安全移除。')
         self.activity = tk.StringVar(value='演示模式 · 不操作真实系统' if demo else '就绪')
@@ -140,8 +141,11 @@ class ToolboxApp:
         for i in range(3):
             card.columnconfigure(i, weight=1)
         check = ttk.Checkbutton(card, text='同时更新 WSL 内的 Codex .env', variable=self.codex)
-        check.grid(row=3, column=0, columnspan=3, sticky='w', pady=(14, 0))
+        check.grid(row=3, column=0, sticky='w', pady=(14, 0))
         self.controls.append((check, 'normal'))
+        desktop = ttk.Checkbutton(card, text='同时同步 Windows 桌面代理', variable=self.windows)
+        desktop.grid(row=3, column=1, columnspan=2, sticky='w', pady=(14, 0))
+        self.controls.append((desktop, 'normal'))
         self.button(card, '读取用户', self.refresh_users).grid(row=2, column=3)
         status = self.card(parent)
         tk.Label(status, text='WSL 连接', bg='white', fg=TEAL, font=('Microsoft YaHei UI', 9, 'bold')).pack(anchor='w')
@@ -149,9 +153,10 @@ class ToolboxApp:
         tk.Label(status, textvariable=self.proxy_detail, bg='white', fg=MUTED, wraplength=740, justify='left').pack(anchor='w')
         row = tk.Frame(status, bg='white')
         row.pack(fill='x', pady=(19, 0))
-        self.button(row, '一键连接 WSL', self.connect, True).pack(side='left')
+        self.button(row, '一键连接', self.connect, True).pack(side='left')
         self.button(row, '重新检测', self.scan).pack(side='left', padx=10)
         self.button(row, '打开新终端', self.open_terminal).pack(side='left')
+        self.button(row, 'Windows 检测', self.check_windows).pack(side='left', padx=10)
         tk.Label(parent, text='可用代理   ·   检测后可点选一行，指定本次连接', bg=BG, fg=MUTED, font=('Microsoft YaHei UI', 9)).pack(anchor='w', pady=(0, 6))
         self.proxy_tree = ttk.Treeview(parent, columns=('app', 'protocol', 'endpoint', 'state'), show='headings', height=3, selectmode='browse')
         for key, title, width in [('app', '代理程序', 150), ('protocol', '协议', 75), ('endpoint', '上游地址', 205), ('state', '验证结果', 200)]:
@@ -273,7 +278,7 @@ class ToolboxApp:
 
     def _remember(self):
         if not self.demo:
-            self.preferences.update(distro=self.distro.get(), user=self.user.get(), family=self.family.get(), codex=self.codex.get())
+            self.preferences.update(distro=self.distro.get(), user=self.user.get(), family=self.family.get(), codex=self.codex.get(), windows=self.windows.get())
             try:
                 save_settings(self.preferences)
             except OSError as error:
@@ -380,7 +385,8 @@ class ToolboxApp:
             candidate = self.candidates[int(selected[0])]
         family = None if self.family.get() == '自动选择' else self.family.get()
         codex = self.codex.get()
-        self.run('验证并连接 WSL', lambda: self.proxy.connect(*target, candidate=candidate, family=family, codex=codex), self._connected)
+        windows = self.windows.get()
+        self.run('验证并连接代理', lambda: self.proxy.connect(*target, candidate=candidate, family=family, codex=codex, windows=windows), self._connected)
 
     def _connected(self, result):
         c = result.get('candidate')
@@ -392,6 +398,10 @@ class ToolboxApp:
         lines.append(network.get('message') or result.get('message', '请打开新终端加载代理。'))
         if result.get('git_notice'):
             lines.append(result['git_notice'])
+        if result.get('windows'):
+            lines.append(result['windows']['message'])
+            if not result['windows']['ok']:
+                self.proxy_status.set('WSL 已连接 · Windows 同步未完成')
         self.proxy_detail.set('\n'.join(lines))
         self._log(result.get('message', '已完成'))
         self.candidates = []
@@ -418,6 +428,15 @@ class ToolboxApp:
         if target:
             self.proxy_detail.set('正在测试外网 HTTPS：https://example.com/（验证 TLS 证书）。')
             self.run('网络诊断', lambda: self.proxy.diagnose(*target), self._diagnosis_result)
+
+    def check_windows(self):
+        from . import windows_proxy
+        work = (lambda: {'message': '演示：Windows 用户代理已指向当前代理。'}) if self.demo else windows_proxy.check
+        self.run('检查 Windows 用户代理和匿名 HTTPS 请求', work, self._windows_result)
+
+    def _windows_result(self, result):
+        self._log(result['message'])
+        messagebox.showinfo('Windows 代理检测', result['message'], parent=self.root)
 
     def _diagnosis_result(self, result):
         self.proxy_status.set('网络诊断结果')

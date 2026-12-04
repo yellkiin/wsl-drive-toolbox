@@ -76,22 +76,34 @@ class AppTests(unittest.TestCase):
         with patch.object(self.app, 'run', side_effect=lambda _, work, done: work()), \
              patch.object(self.app.proxy, 'connect') as connect:
             self.app.connect()
-            connect.assert_called_with('Ubuntu', 'developer', candidate=None, family=None, codex=False)
+            connect.assert_called_with('Ubuntu', 'developer', candidate=None, family=None, codex=False, windows=True)
             self.app.proxy_tree.selection_set('1')
             self.app.connect()
-            connect.assert_called_with('Ubuntu', 'developer', candidate=fresh['candidates'][1], family=None, codex=False)
+            connect.assert_called_with('Ubuntu', 'developer', candidate=fresh['candidates'][1], family=None, codex=False, windows=True)
             self.app._scan_result(fresh)
             self.assertFalse(self.app.proxy_tree.selection())
 
     def test_connection_card_shows_git_notice_and_keeps_controls_visible(self):
         notice = 'Git 的个人代理已迁移到固定入口。'
-        result = self.app.proxy.connect('Ubuntu', 'developer')
+        result = self.app.proxy.connect('Ubuntu', 'developer', windows=True)
         self.app._connected(dict(result, git_notice=notice))
         self.root.update()
         self.assertIn(notice, self.app.proxy_detail.get().splitlines())
-        button = next(c for c, _ in self.app.controls if c.cget('text') == '一键连接 WSL')
+        self.assertIn('Windows 用户代理已同步', self.app.proxy_detail.get())
+        button = next(c for c, _ in self.app.controls if c.cget('text') == '一键连接')
         self.assertTrue(button.winfo_ismapped())
         self.assertLess(button.winfo_rooty() + button.winfo_height(), self.app.proxy_tree.winfo_rooty())
+
+    def test_windows_failure_preserves_wsl_success_and_checkbox_can_opt_out(self):
+        self.app._connected({'network': {'ok': True}, 'windows': {'ok': False, 'message': 'Windows 同步失败'}})
+        self.assertEqual(self.app.proxy_status.get(), 'WSL 已连接 · Windows 同步未完成')
+        self.app.distro.set('Ubuntu')
+        self.app.user.set('developer')
+        self.app.windows.set(False)
+        with patch.object(self.app, 'run', side_effect=lambda _, work, done: done(work())), \
+             patch.object(self.app.proxy, 'connect', return_value={}) as connect:
+            self.app.connect()
+        self.assertFalse(connect.call_args.kwargs['windows'])
 
     def test_quick_connect_uses_saved_account_and_fresh_automatic_proxy(self):
         self.app.distro.set('Ubuntu')
@@ -103,7 +115,7 @@ class AppTests(unittest.TestCase):
              patch.object(self.app.proxy, 'list_users', return_value=['alice', 'root']), \
              patch.object(self.app.proxy, 'connect', return_value={}) as connect:
             self.app.refresh_distros(quick_connect=True)
-        connect.assert_called_once_with('Ubuntu', 'alice', candidate=None, family=None, codex=True)
+        connect.assert_called_once_with('Ubuntu', 'alice', candidate=None, family=None, codex=True, windows=True)
 
     def test_quick_connect_waits_for_selection_on_missing_changed_or_root_account(self):
         for distro, user in [('', ''), ('Gone', 'alice'), ('Ubuntu', 'gone'), ('Ubuntu', 'root')]:

@@ -17,8 +17,8 @@ class DemoProxy:
         other = {'app':'SOCKS Service','host':'127.0.0.1','port':1080,'protocol':'socks5','verified':True,'pid':1235,'created':'demo'}
         return {'candidates': [c, other], 'selected': c, 'reason': '协议验证通过；匹配 Windows 当前系统代理', 'issues': []}
 
-    def connect(self, distro, user, candidate=None, family=None, codex=False):
-        return {'message': '演示：新终端将使用固定本机入口。', 'candidate': candidate or self.scan(distro, user)['selected'], 'local_url':'http://127.0.0.1:18980', 'network':{'ok':True,'message':'演示：TLS/HTTPS 测试通过。'}}
+    def connect(self, distro, user, candidate=None, family=None, codex=False, windows=False):
+        return {'message': '演示：新终端将使用固定本机入口。', 'candidate': candidate or self.scan(distro, user)['selected'], 'local_url':'http://127.0.0.1:18980', 'network':{'ok':True,'message':'演示：TLS/HTTPS 测试通过。'}, 'windows': {'ok':True, 'message':'演示：Windows 用户代理已同步，请重新打开桌面应用。'} if windows else None}
 
     def disable(self, *args, **kwargs):
         return {'message': '演示：已关闭本工具管理的显式代理。'}

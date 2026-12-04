@@ -527,6 +527,7 @@ def tls_get(sock, host, timeout):
         response += part
     if not re.match(rb'HTTP/1\.[01] [1-5][0-9][0-9](?: |\r)', response):
         raise OSError('HTTPS 响应无效')
+    return int(response.split(b' ', 2)[1])
 
 
 def network_test(upstream, timeout=12):

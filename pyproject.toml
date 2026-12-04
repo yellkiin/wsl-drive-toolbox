@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wsl-drive-toolbox"
-version = "0.2.0"
+version = "0.2.1"
 description = "Connect WSL to the current Windows proxy and safely eject external drives"
 readme = "README.md"
 requires-python = ">=3.10"

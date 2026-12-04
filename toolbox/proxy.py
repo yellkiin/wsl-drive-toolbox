@@ -391,7 +391,7 @@ def scan(distro, user, extended=False):
                 system_proxy=safe_setting, coverage=coverage)
 
 
-def connect(distro, user, candidate=None, family=None, codex=False):
+def connect(distro, user, candidate=None, family=None, codex=False, windows=False):
     _target(distro, user)
     if candidate is None:
         result = scan(distro, user)
@@ -431,6 +431,12 @@ def connect(distro, user, candidate=None, family=None, codex=False):
         ensure_owner(candidate, windows_inventory())
     upstream = {key: candidate[key] for key in ('host', 'port', 'protocol')}
     result = run_agent(distro, user, dict(action='connect_gateway', upstream=upstream, codex=codex))
+    if windows:
+        from . import windows_proxy
+        try:
+            result['windows'] = windows_proxy.sync(candidate)
+        except (OSError, ValueError, RuntimeError):
+            result['windows'] = dict(ok=False, message='WSL 已连接，Windows 代理同步失败，请运行「Windows 检测」后重试。')
     return dict(result, candidate=candidate)
 
 

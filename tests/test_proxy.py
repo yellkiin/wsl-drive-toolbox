@@ -100,6 +100,23 @@ class SelectionTests(unittest.TestCase):
 
 
 class UniversalDiscoveryTests(unittest.TestCase):
+    def test_windows_sync_is_after_wsl_success_and_failure_is_reported(self):
+        from toolbox import windows_proxy
+        row = dict(candidate(), protocol='http', source='listener')
+        with mock.patch.object(proxy, 'windows_inventory', return_value={'listeners': [row]}), \
+             mock.patch.object(proxy, '_probe', return_value=([row], [])), \
+             mock.patch.object(proxy, 'run_agent', return_value={'network': {'ok': True}}) as agent, \
+             mock.patch.object(windows_proxy, 'sync', side_effect=OSError('write failure')) as sync:
+            result = proxy.connect('Example', 'testuser', row, windows=True)
+            self.assertTrue(result['network']['ok'])
+            self.assertFalse(result['windows']['ok'])
+            sync.assert_called_once_with(row)
+            sync.reset_mock()
+            agent.side_effect = RuntimeError('WSL unavailable')
+            with self.assertRaises(RuntimeError):
+                proxy.connect('Example', 'testuser', row, windows=True)
+            sync.assert_not_called()
+
     def inventory(self, rows, **setting):
         return dict(listeners=rows, system_proxy=setting)
 
